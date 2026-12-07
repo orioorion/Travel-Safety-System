@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Travel Safety System — Team Marlyn</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #EEF1F5;
+      --card: #FFFFFF;
+      --sunk: #F3F5F8;
+      --ink: #101828;
+      --ink2: #344054;
+      --muted: #4F5B6D;
+      --line: #E2E6EC;
+      --field: #6B7586;
+      --navy: #14274E;
+      --onNavy: #FFFFFF;
+      --red: #B3262D;
+      --onRed: #FFFFFF;
+      --redTint: #FBECEC;
+      --green: #1D6B44;
+      --greenTint: #E5F2EA;
+      --amberTint: #FFF3DF;
+      --amberText: #7A3E00;
+      --blue: #2F5BEA;
+      --font-scale: 1;
+    }
+
+    body.dark-theme {
+      --bg: #0B1220;
+      --card: #141D2F;
+      --sunk: #1B263B;
+      --ink: #EEF2F7;
+      --ink2: #CBD3DF;
+      --muted: #A0ABBD;
+      --line: #263248;
+      --field: #8793A6;
+      --navy: #DCE5F3;
+      --onNavy: #0B1220;
+      --red: #C93A40;
+      --onRed: #FFFFFF;
+      --redTint: #3A1518;
+      --green: #3DAE77;
+      --greenTint: #12301F;
+      --amberTint: #33240C;
+      --amberText: #F4C46F;
+      --blue: #7AA2FF;
+    }
+
+    body {
+      font-family: 'Source Sans 3', sans-serif;
+      font-size: calc(16px * var(--font-scale));
+      line-height: 1.5;
+      background-color: var(--bg);
+      color: var(--ink);
+    }
+
+    .font-serif-display {
+      font-family: 'Merriweather', serif;
+    }
+
+    .tap-target {
+      min-height: 44px;
+      min-width: 44px;
+    }
+
+    .emergency-target {
+      min-height: 56px;
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 3px solid var(--blue);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body class="flex justify-center min-h-screen">
+
+  <!-- Mobile Frame -->
+  <div id="app-shell" class="w-full max-w-[430px] min-h-screen flex flex-col relative shadow-xl border-x"
+       style="background: var(--bg); border-color: var(--line);">
+
+    <!-- TOP BAR (SOS, 87%, Offline Pack, Profile) -->
+    <header class="px-3 pt-3 pb-2 flex items-center justify-between gap-2 border-b"
+            style="background: var(--card); border-color: var(--line);">
+      <button id="sos-top-btn" aria-label="SOS, open Emergency Mode"
+              class="emergency-target px-3.5 rounded-full font-bold text-sm flex items-center gap-1.5 shadow-xs"
+              style="background: var(--red); color: var(--onRed);">
+        <span>SOS</span>
+      </button>
+
+      <div aria-label="Battery level 87%" class="tap-target px-3 rounded-full flex items-center gap-1.5 text-sm font-bold border"
+           style="background: var(--sunk); border-color: var(--field); color: var(--ink);">
+        <span>87%</span>
+      </div>
+
+      <button id="offline-pack-btn" aria-label="Download offline safety pack and toggle offline mode"
+              class="tap-target px-3 rounded-full text-xs font-bold border flex items-center gap-1"
+              style="background: var(--sunk); border-color: var(--field); color: var(--ink);">
+        <span id="offline-status-badge">Pack</span>
+      </button>
+
+      <button id="profile-open-btn" aria-label="Open Profile Settings"
+              class="tap-target px-3 rounded-full text-xs font-bold border"
+              style="background: var(--sunk); border-color: var(--field); color: var(--ink);">
+        Profile
+      </button>
+    </header>
+
+    <!-- 3-TAB NAVIGATION BAR (Public Forum | Home | Location) -->
+    <nav aria-label="Primary navigation" class="px-3 py-2 grid grid-cols-3 gap-1.5 border-b"
+         style="background: var(--card); border-color: var(--line);">
+      <button onclick="switchTab('forum')" data-tab="forum"
+              class="tab-btn tap-target rounded-full text-sm font-semibold border"
+              style="border-color: var(--field); color: var(--ink);">
+        Public Forum
+      </button>
+      <button onclick="switchTab('home')" data-tab="home" aria-current="page"
+              class="tab-btn tap-target rounded-full text-sm font-bold border"
+              style="background: var(--navy); color: var(--onNavy); border-color: var(--navy);">
+        Home
+      </button>
+      <button onclick="switchTab('location')" data-tab="location"
+              class="tab-btn tap-target rounded-full text-sm font-semibold border"
+              style="border-color: var(--field); color: var(--ink);">
+        Location
+      </button>
+    </nav>
+
+    <!-- OFFLINE BANNER -->
+    <div id="offline-banner" class="hidden px-3 py-2 text-xs font-semibold flex justify-between items-center border-b"
+         style="background: var(--amberTint); color: var(--amberText); border-color: var(--field);">
+      <span>Offline pack active. Calls & live alerts need network.</span>
+      <button onclick="toggleOfflineMode()" class="underline font-bold ml-2">Go Online</button>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 px-3.5 py-3 overflow-y-auto space-y-4">
+
+      <!-- ========================================================= -->
+      <!-- HOME SCREEN (H1–H6)                                       -->
+      <!-- ========================================================= -->
+      <section id="screen-home" class="space-y-4">
+        <div class="rounded-2xl p-4 space-y-1" style="background: #14274E; color: #FFFFFF;">
+          <p id="area-sublabel" class="text-[13px] font-bold uppercase tracking-wider" style="color: #C9D3E3;">
+            Rome, Roma Termini area
+          </p>
+          <h1 id="welcome-title" tabindex="0" title="Triple-tap for Discreet SOS"
+              class="font-serif-display text-[28px] font-bold leading-tight cursor-pointer select-none">
+            Welcome to Italy!
+          </h1>
+          <div class="pt-2 flex flex-wrap gap-2">
+            <button onclick="switchCountry('italy')" class="tap-target px-3 rounded-full text-xs font-bold bg-white/15 text-white">Italy</button>
+            <button onclick="switchCountry('france')" class="tap-target px-3 rounded-full text-xs font-bold bg-white/15 text-white">France</button>
+            <button onclick="switchCountry('switzerland')" class="tap-target px-3 rounded-full text-xs font-bold bg-white/15 text-white">Switzerland</button>
+            <button id="toggle-briefing-btn" class="tap-target px-3 rounded-full text-xs font-bold bg-white/15 text-white">Pre-travel briefing</button>
+          </div>
+        </div>
+
+        <!-- Pre-travel Briefing Card (H3) -->
+        <div id="briefing-card" class="hidden rounded-2xl p-3.5 border space-y-2"
+             style="background: var(--card); border-color: var(--field);">
+          <div class="flex justify-between items-center">
+            <h2 class="font-serif-display text-lg font-bold">Pre-travel briefing</h2>
+            <button onclick="document.getElementById('briefing-card').classList.add('hidden')" class="text-xs font-bold underline">Close</button>
+          </div>
+          <p class="text-xs" style="color: var(--muted);">Trip details are optional and used only for destination guidance.</p>
+          <ul class="text-xs space-y-1 list-disc list-inside" style="color: var(--ink2);">
+            <li>Common scams near landmarks, transit hubs, and ATM clusters</li>
+            <li>Emergency numbers, embassy details, and nearest safe havens</li>
+            <li>Post-incident steps for lost passports or accidents</li>
+          </ul>
+        </div>
+
+        <!-- Scenario Search (H4, H5) -->
+        <div class="rounded-2xl p-3.5 border space-y-2.5"
+             style="background: var(--card); border-color: var(--field);">
+          <label for="scenario-input" class="block text-[13px] font-bold uppercase tracking-wider" style="color: var(--muted);">
+            Scenario search
+          </label>
+          <div class="flex gap-2">
+            <input id="scenario-input" type="text" placeholder="I lost my passport..."
+                   class="tap-target flex-1 rounded-xl px-3 text-sm border"
+                   style="background: var(--sunk); border-color: var(--field); color: var(--ink);" />
+            <button id="scenario-search-btn" class="tap-target px-4 rounded-xl text-sm font-bold"
+                    style="background: var(--navy); color: var(--onNavy);">
+              Search
+            </button>
+          </div>
+
+          <!-- Guidance / No Results Box (H5, H6) -->
+          <div id="guidance-box" class="hidden rounded-xl p-3 border space-y-2"
+               style="background: var(--sunk); border-color: var(--field);">
+            <div class="flex justify-between items-start gap-2">
+              <h3 id="guidance-title" class="text-base font-bold"></h3>
+              <button onclick="document.getElementById('guidance-box').classList.add('hidden')" class="text-xs font-bold underline">Hide</button>
+            </div>
+            <p id="guidance-meta" class="text-[13px]" style="color: var(--muted);"></p>
+            <ol id="guidance-steps" class="list-decimal list-inside text-sm space-y-1.5"></ol>
+            <div id="guidance-suggestions" class="hidden flex flex-wrap gap-1.5 pt-1">
+              <button onclick="runScenarioQuery('passport')" class="tap-target px-2.5 rounded-full text-xs font-bold border" style="border-color: var(--field);">Lost passport</button>
+              <button onclick="runScenarioQuery('accident')" class="tap-target px-2.5 rounded-full text-xs font-bold border" style="border-color: var(--field);">After an accident</button>
+              <button onclick="runScenarioQuery('taxi')" class="tap-target px-2.5 rounded-full text-xs font-bold border" style="border-color: var(--field);">Taxi safety</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Safety Tools (Check-in timer, Location sharing, Phrasebook, Post-incident help) -->
+        <div class="rounded-2xl p-3.5 border space-y-2.5"
+             style="background: var(--card); border-color: var(--field);">
+          <div class="flex justify-between items-center">
+            <h2 class="font-serif-display text-lg font-bold">Safety tools</h2>
+            <span id="timer-badge" class="text-[13px] font-bold px-2.5 py-0.5 rounded-lg"
+                  style="background: var(--sunk); color: var(--ink2);">Timer: Idle</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <button id="quick-timer-btn" class="tap-target px-3 py-2 rounded-xl border text-left font-bold"
+                    style="background: var(--sunk); border-color: var(--field);">
+              Check-in timer (10s demo)
+            </button>
+            <button id="quick-share-btn" class="tap-target px-3 py-2 rounded-xl border text-left font-bold"
+                    style="background: var(--sunk); border-color: var(--field);">
+              Location sharing (1h)
+            </button>
+            <button onclick="openToolModal('phrasebook')" class="tap-target px-3 py-2 rounded-xl border text-left font-bold"
+                    style="background: var(--sunk); border-color: var(--field);">
+              Phrasebook
+            </button>
+            <button onclick="openToolModal('lodging')" class="tap-target px-3 py-2 rounded-xl border text-left font-bold"
+                    style="background: var(--sunk); border-color: var(--field);">
+              Post-incident help
+            </button>
+          </div>
+          <button id="confirm-safe-quick" class="hidden emergency-target w-full rounded-full text-sm font-bold"
+                  style="background: var(--green); color: #FFFFFF;">
+            I'm Safe
+          </button>
+        </div>
+
+        <!-- Safety Information Feed (H1, H2) -->
+        <div class="space-y-2.5">
+          <h2 class="font-serif-display text-lg font-bold">Safety information</h2>
+          <div id="home-alerts-feed" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- LOCATION SERVICES SCREEN (L1, L2)                         -->
+      <!-- ========================================================= -->
+      <section id="screen-location" class="hidden space-y-3.5">
+        <div class="flex justify-between items-center">
+          <h1 class="font-serif-display text-[24px] font-bold">Location Services</h1>
+          <button id="toggle-gps-btn" class="tap-target px-3 rounded-full text-xs font-bold border"
+                  style="background: var(--card); border-color: var(--field);">
+            GPS: On
+          </button>
+        </div>
+
+        <div id="gps-off-banner" class="hidden rounded-xl p-3 border text-xs font-semibold"
+             style="background: var(--amberTint); color: var(--amberText); border-color: var(--field);">
+          Location is off. Safety info still works. Choose a city manually below.
+        </div>
+
+        <div class="rounded-2xl p-2 border" style="background: var(--card); border-color: var(--field);">
+          <div id="map" class="h-56 w-full rounded-xl z-0"></div>
+        </div>
+
+        <div class="rounded-2xl p-3 border space-y-2" style="background: var(--card); border-color: var(--field);">
+          <label for="city-lookup-input" class="block text-[13px] font-bold uppercase tracking-wider" style="color: var(--muted);">
+            Search city or download map
+          </label>
+          <div class="flex gap-2">
+            <input id="city-lookup-input" type="text" placeholder="Rome, Paris, Geneva..."
+                   class="tap-target flex-1 rounded-xl px-3 text-sm border"
+                   style="background: var(--sunk); border-color: var(--field); color: var(--ink);" />
+            <button id="city-lookup-btn" class="tap-target px-4 rounded-xl text-sm font-bold"
+                    style="background: var(--navy); color: var(--onNavy);">Go</button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl p-3.5 border space-y-2" style="background: var(--card); border-color: var(--field);">
+          <h2 class="font-serif-display text-lg font-bold">Safe havens</h2>
+          <div id="location-havens-list" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- COMMUNITY BOARD SCREEN (L3–L6)                            -->
+      <!-- ========================================================= -->
+      <section id="screen-forum" class="hidden space-y-3.5">
+        <div class="flex justify-between items-center gap-2">
+          <h1 class="font-serif-display text-[24px] font-bold">Community Board</h1>
+          <button id="open-new-report-btn" class="tap-target px-4 rounded-full text-xs font-bold"
+                  style="background: var(--navy); color: var(--onNavy);">
+            New report
+          </button>
+        </div>
+
+        <div class="flex justify-between items-center gap-2">
+          <select id="forum-sort-select" aria-label="Sort community reports"
+                  class="tap-target rounded-xl px-3 text-xs font-bold border"
+                  style="background: var(--card); border-color: var(--field); color: var(--ink);">
+            <option value="newest">Most Recent</option>
+            <option value="oldest">Oldest First</option>
+            <option value="alpha">Title (A–Z)</option>
+          </select>
+          <span class="text-[13px]" style="color: var(--muted);">Approved reports only</span>
+        </div>
+
+        <div id="forum-approved-list" class="space-y-2.5"></div>
+
+        <!-- My Reports Status Tracker (L3, L6) -->
+        <div class="rounded-2xl p-3.5 border space-y-2" style="background: var(--card); border-color: var(--field);">
+          <h2 class="font-serif-display text-lg font-bold">My reports</h2>
+          <div id="my-reports-list" class="space-y-2 text-xs"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- EMERGENCY MODE MODAL                                      -->
+    <!-- ========================================================= -->
+    <div id="emergency-modal" role="dialog" aria-modal="true" aria-labelledby="em-heading"
+         class="hidden absolute inset-0 z-50 p-4 flex flex-col justify-between overflow-y-auto"
+         style="background: var(--bg); color: var(--ink);">
+      <div class="space-y-3.5">
+        <div class="flex justify-between items-center">
+          <span class="px-3 py-1 rounded-full text-[13px] font-bold uppercase"
+                style="background: var(--redTint); color: var(--red);">Emergency Mode</span>
+          <button id="emergency-close-btn" class="tap-target px-3 rounded-full text-xs font-bold border"
+                  style="background: var(--card); border-color: var(--field);">Close</button>
+        </div>
+
+        <h2 id="em-heading" class="font-serif-display text-2xl font-bold">Emergency numbers</h2>
+
+        <div class="rounded-2xl p-4 border space-y-2.5" style="background: var(--card); border-color: var(--field);">
+          <button id="mock-call-primary-btn"
+                  class="emergency-target w-full rounded-full text-base font-bold"
+                  style="background: var(--red); color: var(--onRed);">
+            Call 112 (Mock Dialer)
+          </button>
+          <p id="em-secondary-text" class="text-[13px]" style="color: var(--muted);"></p>
+        </div>
+
+        <div class="rounded-2xl p-4 border space-y-2.5" style="background: var(--card); border-color: var(--field);">
+          <h3 class="text-base font-bold">Alert trusted contacts</h3>
+          <p class="text-xs" style="color: var(--muted);">Sends GPS location and 87% battery after a 3-second countdown.</p>
+          <div class="flex gap-2">
+            <button id="sos-countdown-btn" class="emergency-target flex-1 rounded-full text-sm font-bold"
+                    style="background: var(--red); color: var(--onRed);">
+              Send SOS
+            </button>
+            <button id="sos-cancel-btn" class="hidden emergency-target px-4 rounded-full text-sm font-bold border"
+                    style="background: var(--sunk); border-color: var(--field);">
+              Cancel
+            </button>
+          </div>
+          <p id="sos-state-chip" class="text-[13px] font-bold" style="color: var(--muted);">Status: Ready</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- PROFILE, VAULT, PERMISSIONS & MODERATOR MODAL             -->
+    <!-- ========================================================= -->
+    <div id="profile-modal" role="dialog" aria-modal="true" aria-labelledby="prof-heading"
+         class="hidden absolute inset-0 z-40 p-4 overflow-y-auto"
+         style="background: var(--bg); color: var(--ink);">
+      <div class="space-y-3.5 pb-6">
+        <div class="flex justify-between items-center">
+          <h2 id="prof-heading" class="font-serif-display text-2xl font-bold">Profile Settings</h2>
+          <button id="profile-close-btn" class="tap-target px-3 rounded-full text-xs font-bold border"
+                  style="background: var(--card); border-color: var(--field);">Close</button>
+        </div>
+
+        <!-- Theme & Text Size (NFR-2) -->
+        <div class="rounded-2xl p-3.5 border space-y-2.5" style="background: var(--card); border-color: var(--field);">
+          <h3 class="text-base font-bold">Display & Accessibility</h3>
+          <div class="flex gap-2">
+            <button id="theme-toggle-btn" class="tap-target px-3 rounded-full text-xs font-bold border"
+                    style="background: var(--sunk); border-color: var(--field);">
+              Dark theme: Off
+            </button>
+            <select id="text-size-select" aria-label="Text size"
+                    class="tap-target rounded-xl px-2.5 text-xs font-bold border"
+                    style="background: var(--sunk); border-color: var(--field); color: var(--ink);">
+              <option value="1">Text: Default (100%)</option>
+              <option value="1.15">Text: Large (115%)</option>
+              <option value="1.3">Text: Larger (130%)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Personal Info & Contacts -->
+        <div class="rounded-2xl p-3.5 border space-y-1.5 text-xs" style="background: var(--card); border-color: var(--field);">
+          <h3 class="text-base font-bold">Personal information</h3>
+          <p>Account: TA-06 • Name: <span id="prof-name-val">***** ******</span>
+            <button id="reveal-name-btn" class="underline font-bold ml-1">Reveal</button>
+          </p>
+          <p>Trusted contacts: TC-A (Sample Name), TC-B (Sample Name)</p>
+        </div>
+
+        <!-- Document Vault (PIN 1234) -->
+        <div class="rounded-2xl p-3.5 border space-y-2 text-xs" style="background: var(--card); border-color: var(--field);">
+          <div class="flex justify-between">
+            <h3 class="text-base font-bold">Document vault</h3>
+            <span>2.0 / 100 MB</span>
+          </div>
+          <div id="vault-locked-view" class="flex gap-2">
+            <input id="vault-pin-input" type="password" maxlength="4" placeholder="PIN (1234)"
+                   class="tap-target rounded-xl px-3 text-xs border w-28"
+                   style="background: var(--sunk); border-color: var(--field); color: var(--ink);" />
+            <button id="vault-unlock-btn" class="tap-target px-3 rounded-xl text-xs font-bold"
+                    style="background: var(--navy); color: var(--onNavy);">Unlock vault</button>
+          </div>
+          <div id="vault-unlocked-view" class="hidden p-2.5 rounded-xl border flex justify-between items-center"
+               style="background: var(--greenTint); border-color: var(--green);">
+            <span><strong>passport_sample.pdf</strong> (2.0 MB, encrypted)</span>
+            <button id="vault-lock-btn" class="underline font-bold">Lock</button>
+          </div>
+        </div>
+
+        <!-- Moderator Queue (MOD-01) -->
+        <div class="rounded-2xl p-3.5 border space-y-2 text-xs" style="background: var(--card); border-color: var(--field);">
+          <div class="flex justify-between items-center">
+            <h3 class="text-base font-bold">Moderator queue (MOD-01)</h3>
+            <button id="sim-403-btn" class="underline font-bold" style="color: var(--red);">Test 403 check</button>
+          </div>
+          <div id="mod-pending-list" class="space-y-2"></div>
+        </div>
+
+        <!-- Audit & Event Log -->
+        <div class="rounded-2xl p-3.5 border space-y-1.5" style="background: var(--card); border-color: var(--field);">
+          <h3 class="text-base font-bold">Audit & simulation log</h3>
+          <div id="audit-log" class="rounded-xl p-2.5 text-[13px] font-mono max-h-36 overflow-y-auto space-y-1"
+               style="background: var(--sunk); color: var(--ink2);">
+            <div>[INIT] Prototype ready.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- NEW REPORT MODAL (3-Step Flow)                            -->
+    <!-- ========================================================= -->
+    <div id="report-modal" role="dialog" aria-modal="true"
+         class="hidden absolute inset-0 z-40 p-4 flex items-center justify-center"
+         style="background: rgba(11, 18, 32, 0.7);">
+      <div class="w-full rounded-2xl p-4 border space-y-3"
+           style="background: var(--card); border-color: var(--field); color: var(--ink);">
+        <h2 class="font-serif-display text-xl font-bold">New report</h2>
+        <select id="rep-cat" class="tap-target w-full rounded-xl px-3 text-sm border"
+                style="background: var(--sunk); border-color: var(--field); color: var(--ink);">
+          <option value="Scam">Scam</option>
+          <option value="Harassment">Harassment</option>
+          <option value="Safety hazard">Safety hazard</option>
+        </select>
+        <input id="rep-title" type="text" placeholder="Short title (e.g., Fake ticket assistant)"
+               class="tap-target w-full rounded-xl px-3 text-sm border"
+               style="background: var(--sunk); border-color: var(--field); color: var(--ink);" />
+        <textarea id="rep-desc" rows="3" placeholder="Describe what happened..."
+                  class="w-full rounded-xl p-3 text-sm border"
+                  style="background: var(--sunk); border-color: var(--field); color: var(--ink);"></textarea>
+        <label class="flex items-center gap-2 text-xs font-semibold">
+          <input id="rep-anon" type="checkbox" checked class="w-4 h-4" />
+          Post anonymously (removes name, email, account & device ID)
+        </label>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="rep-cancel-btn" class="tap-target px-4 rounded-full text-xs font-bold border"
+                  style="border-color: var(--field);">Cancel</button>
+          <button id="rep-submit-btn" class="tap-target px-4 rounded-full text-xs font-bold"
+                  style="background: var(--navy); color: var(--onNavy);">Submit report</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- PHRASEBOOK & POST-INCIDENT LODGING MODAL                  -->
+    <!-- ========================================================= -->
+    <div id="tool-modal" role="dialog" aria-modal="true"
+         class="hidden absolute inset-0 z-40 p-4 flex items-center justify-center"
+         style="background: rgba(11, 18, 32, 0.7);">
+      <div class="w-full rounded-2xl p-4 border space-y-3 max-h-[82vh] overflow-y-auto"
+           style="background: var(--card); border-color: var(--field); color: var(--ink);">
+        <div class="flex justify-between items-center">
+          <h2 id="tool-modal-title" class="font-serif-display text-xl font-bold"></h2>
+          <button onclick="document.getElementById('tool-modal').classList.add('hidden')"
+                  class="tap-target px-3 rounded-full text-xs font-bold border"
+                  style="border-color: var(--field);">Close</button>
+        </div>
+        <div id="tool-modal-body" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
